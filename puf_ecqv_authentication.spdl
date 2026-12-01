@@ -1,0 +1,104 @@
+usertype Timestamp;
+
+hashfunction h, H;
+hashfunction scmult;
+hashfunction FERep, add, padd, xor, PUF;
+hashfunction PIDf, Xf, Cf, HDf, H1f, EPKf;
+
+const P, PUta;
+
+
+protocol Vehicle-RSU(Veh, RSU)
+{
+	role Veh
+	{
+		fresh r1: Nonce;
+		fresh t1: Timestamp;
+		var r2: Nonce;
+		var t2: Timestamp;
+		var M3r, M4r;
+
+		macro PIDi = PIDf(sk(Veh));
+		macro xi = Xf(sk(Veh));
+		macro Ci = Cf(sk(Veh));
+		macro hdi = HDf(sk(Veh));
+		macro Pj = pk(RSU);
+		macro PIDj = RSU;
+		macro Ri = PUF(Ci);
+		macro ki = FERep(Ri, hdi);
+		macro Pri = add(ki, xi);
+		macro ej = h(Pj, PIDj);
+		macro Qj = padd(scmult(ej, Pj), PUta);
+		macro R1s = scmult(r1, P);
+		macro Xi = scmult(r1, Qj);
+		macro Xj = scmult(Pri, Qj);
+		macro M1s = {PIDi}h(Xi);
+		macro M2s = h(Xi, Xj, PIDi, R1s, t1);
+
+		send_1(Veh, RSU, M1s, M2s, R1s, t1);
+		recv_2(RSU, Veh, M3r, M4r, t2);
+
+		match({r2}h(Xi, Xj), M3r);
+		macro skij = h(PIDi, PIDj, r2, Xi, Xj);
+		macro M4 = h(PIDi, PIDj, r2, skij, t2);
+		match(M4, M4r);
+
+		claim(Veh, Secret, r1);
+		claim(Veh, Nisynch);
+		claim(Veh, Niagree);
+		claim(Veh, Alive);
+		claim(Veh, Weakagree);
+	}
+
+	role RSU
+	{
+		var r1: Nonce;
+		var t1: Timestamp;
+		var M1r, M2r, R1r;
+		fresh r2: Nonce;
+		fresh t2: Timestamp;
+
+		recv_1(Veh, RSU, M1r, M2r, R1r, t1);
+
+		macro PIDi = PIDf(sk(Veh));
+		macro xi = Xf(sk(Veh));
+		macro Ci = Cf(sk(Veh));
+		macro hdi = HDf(sk(Veh));
+		macro Pj = pk(RSU);
+		macro PIDj = RSU;
+
+		macro Cj = Cf(sk(RSU));
+		macro hdj = HDf(sk(RSU));
+		macro H1 = H1f(sk(RSU));
+		macro EPKij = EPKf(sk(RSU), PIDi);
+
+		macro Rj = PUF(Cj);
+		macro kj = FERep(Rj, hdj);
+		macro Prj = xor(H1, kj);
+		macro ej = h(Pj, PIDj);
+		macro Qj = padd(scmult(ej, Pj), PUta);
+		macro R1 = scmult(r1, P);
+		match(R1, R1r);
+		macro Xi = scmult(r1, Qj);
+		macro M1 = {PIDi}h(Xi);
+		match(M1, M1r);
+		macro Zij = H(kj, PIDi);
+		macro PKi = xor(EPKij, Zij);
+		macro Pri = add(FERep(PUF(Ci), hdi), xi);
+		macro Xj = scmult(Pri, Qj);
+		macro M2 = h(Xi, Xj, PIDi, R1r, t1);
+		match(M2, M2r);
+
+		macro skij = h(PIDi, PIDj, r2, Xi, Xj);
+		macro M3s = {r2}h(Xi, Xj);
+		macro M4s = h(PIDi, PIDj, r2, skij, t2);
+		send_2(RSU, Veh, M3s, M4s, t2);
+
+
+		claim(RSU, Secret, r2);
+		claim(RSU, Nisynch);
+		claim(RSU, Niagree);
+		claim(RSU, Alive);
+		claim(RSU, Weakagree);
+	}
+}
